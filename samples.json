@@ -1,0 +1,344 @@
+{
+  "settings": {
+    "COMPANY": "Northgate Digital",
+    "OUR_DOMAIN": "northgatedigital.example",
+    "CURRENCY": "GBP",
+    "MODEL": "claude-opus-5-6",
+    "MIN_MINUTES": 10,
+    "MAX_TRANSCRIPT_CHARS": 60000,
+    "MIN_CONFIDENCE": 0.7,
+    "BUDGET_SLACK": 0.1,
+    "DEFAULT_CLOSE_DAYS": 45,
+    "VALID_DAYS": 30,
+    "PROPOSAL_TEMPLATE_ID": "add-google-doc-template-id",
+    "PROPOSALS_FOLDER_ID": "add-drive-folder-id",
+    "STAGE_PROPOSAL": "presentationscheduled",
+    "SLACK_CHANNEL": "#sales",
+    "PRICE_BOOK": [
+      {
+        "sku": "WEB-STARTER",
+        "name": "5-page website",
+        "price": 2400
+      },
+      {
+        "sku": "WEB-PRO",
+        "name": "10-page website with online booking",
+        "price": 4200
+      },
+      {
+        "sku": "AUTO-LEADS",
+        "name": "Lead capture and text-back automation",
+        "price": 1500
+      },
+      {
+        "sku": "SEO-LOCAL",
+        "name": "Local SEO and Google Business profile setup",
+        "price": 900
+      },
+      {
+        "sku": "SEO-MONTHLY",
+        "name": "Monthly SEO",
+        "price": 650,
+        "monthly": true
+      },
+      {
+        "sku": "CARE-PLAN",
+        "name": "Care plan: hosting, updates and backups",
+        "price": 120,
+        "monthly": true
+      }
+    ]
+  },
+  "fathomHook": {
+    "headers": {
+      "host": "n8n.northgatedigital.example",
+      "content-type": "application/json",
+      "user-agent": "Fathom-Webhooks/1.0"
+    },
+    "params": {},
+    "query": {},
+    "body": {
+      "recording_id": 81460233,
+      "title": "Greenfield Landscapes x Northgate Digital",
+      "meeting_title": "Website and enquiries chat - Greenfield Landscapes",
+      "url": "https://fathom.video/calls/81460233",
+      "share_url": "https://fathom.video/share/gL7wq2PzK9xVb4",
+      "created_at": "2026-12-28T10:36:12Z",
+      "scheduled_start_time": "2026-12-28T10:00:00Z",
+      "scheduled_end_time": "2026-12-28T10:30:00Z",
+      "recording_start_time": "2026-12-28T10:01:40Z",
+      "recording_end_time": "2026-12-28T10:33:05Z",
+      "transcript_language": "en",
+      "calendar_invitees": [
+        {
+          "name": "Sophie Turner",
+          "email": "sophie@northgatedigital.example",
+          "email_domain": "northgatedigital.example",
+          "is_external": false
+        },
+        {
+          "name": "Daniel Okafor",
+          "email": "daniel@greenfieldlandscapes.example",
+          "email_domain": "greenfieldlandscapes.example",
+          "is_external": true
+        }
+      ],
+      "recorded_by": {
+        "name": "Sophie Turner",
+        "email": "sophie@northgatedigital.example",
+        "team": "Sales"
+      },
+      "transcript": [
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "Morning Daniel, thanks for making time between jobs. How is the yard?",
+          "timestamp": "00:00:04"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Quiet week, which is why I finally booked this. We have been meaning to sort the website for about two years.",
+          "timestamp": "00:00:11"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "Tell me what is not working with the current site.",
+          "timestamp": "00:01:02"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "It was built in 2019 and it is awful on phones. Most people find us on their phone from Google Maps, tap through and then just leave. And the contact form goes to an inbox nobody checks while we are out on site.",
+          "timestamp": "00:01:09"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Last spring we lost a few big patio jobs because people rang, got no answer, and went with someone else. By the time I called back in the evening they had booked another firm.",
+          "timestamp": "00:02:15"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "How do enquiries come in today?",
+          "timestamp": "00:03:20"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Phone, the website form and Facebook messages. Rachel writes them in a notebook and we try to quote within a week. There is no follow-up at all if they go quiet.",
+          "timestamp": "00:03:26"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "We would love to show proper before and after photos of our patios and garden designs. That is what sells us.",
+          "timestamp": "00:05:40"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "Are you tracking anything in a CRM or a spreadsheet?",
+          "timestamp": "00:07:12"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Just a Google Sheet for jobs we have won. And our Google Business profile has not been touched in a year, there are reviews we never replied to.",
+          "timestamp": "00:07:18"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "For a business like yours I would suggest our ten-page build with online booking for site visits, plus the lead capture automation so every enquiry gets a text back within minutes and lands in one list, and a local SEO setup to tidy up the Google Business profile.",
+          "timestamp": "00:12:30"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "The text back is exactly what we need. What sort of money are we talking?",
+          "timestamp": "00:13:45"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "I will put exact numbers in the proposal. What budget did you have in mind for the build?",
+          "timestamp": "00:14:02"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "We set aside around seven thousand for the website side of things this year. Ideally a bit under.",
+          "timestamp": "00:14:10"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "And when do you need it live?",
+          "timestamp": "00:16:30"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Before the spring rush. If it is live by the end of February we are happy, March is when the phone goes mad.",
+          "timestamp": "00:16:36"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "One worry. We tried an agency before and then paid every month for things we never used.",
+          "timestamp": "00:18:50"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "Understood. The only monthly item I would suggest is the care plan for hosting, updates and backups, and you can cancel it any time.",
+          "timestamp": "00:19:05"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Rachel, my business partner, signs off anything over a couple of thousand, so she will want to see the proposal too.",
+          "timestamp": "00:24:10"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "Great. I will send the proposal by Wednesday and include two landscaping sites we have built so you can see the booking flow.",
+          "timestamp": "00:30:15"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Perfect. I will send over our logo files and the best project photos this week.",
+          "timestamp": "00:30:40"
+        },
+        {
+          "speaker": {
+            "display_name": "Sophie Turner",
+            "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+          },
+          "text": "And could you check with Rachel which day suits for a short follow-up call next week?",
+          "timestamp": "00:31:05"
+        },
+        {
+          "speaker": {
+            "display_name": "Daniel Okafor",
+            "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+          },
+          "text": "Will do. Thanks Sophie.",
+          "timestamp": "00:31:20"
+        }
+      ],
+      "default_summary": {
+        "template_name": "general",
+        "markdown_formatted": "## Meeting purpose\nNew website and enquiry handling for Greenfield Landscapes."
+      }
+    },
+    "webhookUrl": "https://n8n.northgatedigital.example/webhook/fathom-meeting-ready",
+    "executionMode": "production"
+  },
+  "proposalAnswer": {
+    "id": "msg_011avqz3njok8",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-6",
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"is_sales_call\":true,\"client\":{\"company\":\"Greenfield Landscapes\",\"contact_name\":\"Daniel Okafor\",\"contact_role\":\"Business owner\"},\"summary\":\"Greenfield Landscapes wants to replace its 2019 website, which works badly on phones, and stop losing enquiries while the team is on site. They want before-and-after project photos, online booking for site visits, a fast text reply to every enquiry and a tidier Google Business profile. They have set aside around £7,000 for the website work and want it live by the end of February, before the spring rush.\",\"pains\":[\"The 2019 website works badly on phones, so visitors from Google Maps leave\",\"The website form goes to an inbox nobody checks while the team is on site\",\"Several patio jobs were lost last spring because calls went unanswered and callbacks came too late\",\"Enquiries from phone, website and Facebook are written in a notebook, with no follow-up when people go quiet\",\"The Google Business profile has not been updated for a year and reviews have no replies\"],\"goals\":[\"A mobile-friendly site with before-and-after photos of patios and garden designs\",\"A reply to every enquiry within minutes, even when the team is on site\",\"All enquiries in one list, with follow-ups\",\"Online booking for site visits\",\"Live before the spring rush in March\"],\"current_tools\":[\"Google Sheets for won jobs\",\"Paper notebook for enquiries\",\"Facebook Messenger\",\"Google Business Profile\"],\"budget\":{\"amount\":7000,\"currency\":\"GBP\",\"quote\":\"around seven thousand for the website side of things this year. Ideally a bit under.\"},\"timeline\":{\"target_date\":\"2027-02-28\",\"quote\":\"If it is live by the end of February we are happy\"},\"decision_makers\":[\"Daniel Okafor\",\"Rachel (business partner, signs off anything over a couple of thousand)\"],\"objections\":[\"Worried about paying every month for things they never use, after a past agency\"],\"recommended_items\":[{\"sku\":\"WEB-PRO\",\"qty\":1,\"reason\":\"Ten-page site with online booking for site visits and room for before-and-after galleries\"},{\"sku\":\"AUTO-LEADS\",\"qty\":1,\"reason\":\"Texts every new enquiry back within minutes and keeps phone, form and Facebook leads in one list\"},{\"sku\":\"SEO-LOCAL\",\"qty\":1,\"reason\":\"Tidies the Google Business profile and review replies so Maps visitors trust the business\"},{\"sku\":\"CARE-PLAN\",\"qty\":1,\"reason\":\"Hosting, updates and backups, cancel any time, which answers their worry about unused monthly fees\"}],\"next_steps\":[{\"owner\":\"us\",\"task\":\"Send the proposal to Daniel and Rachel\",\"due_date\":\"2026-12-30\"},{\"owner\":\"us\",\"task\":\"Share two landscaping sites we have built to show the booking flow\",\"due_date\":\"2026-12-30\"},{\"owner\":\"client\",\"task\":\"Send logo files and the best project photos\",\"due_date\":\"2027-01-01\"},{\"owner\":\"client\",\"task\":\"Check with Rachel which day suits a follow-up call next week\",\"due_date\":null}],\"missing_info\":[\"How many service pages and gallery projects they want\",\"Whether Facebook messages should feed into the lead list\"],\"confidence\":0.9}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 0,
+      "output_tokens": 0
+    }
+  },
+  "hubspotDeals": {
+    "total": 1,
+    "results": [
+      {
+        "id": "29011223344",
+        "properties": {
+          "dealname": "Greenfield Landscapes - Website",
+          "dealstage": "appointmentscheduled",
+          "amount": null,
+          "pipeline": "default",
+          "hs_object_id": "29011223344"
+        },
+        "createdAt": "2026-12-19T15:25:51.410Z",
+        "updatedAt": "2026-12-22T09:12:03.877Z",
+        "archived": false
+      }
+    ]
+  },
+  "hubspotContact": {
+    "total": 1,
+    "results": [
+      {
+        "id": "51234567801",
+        "properties": {
+          "email": "daniel@greenfieldlandscapes.example",
+          "firstname": "Daniel",
+          "lastname": "Okafor",
+          "company": "Greenfield Landscapes",
+          "hs_object_id": "51234567801"
+        },
+        "createdAt": "2026-12-19T15:22:08.114Z",
+        "updatedAt": "2026-12-28T10:36:40.020Z",
+        "archived": false
+      }
+    ]
+  },
+  "driveCopy": {
+    "kind": "drive#file",
+    "id": "1pXq7Lr2GrnfLdsPrp9Hk3sTnB0Vw5Yd8Zc",
+    "name": "Proposal - Greenfield Landscapes - 2026-12-28",
+    "mimeType": "application/vnd.google-apps.document"
+  }
+}

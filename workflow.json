@@ -1,0 +1,1284 @@
+{
+  "name": "Sales call to proposal: Fathom transcript to Google Docs proposal and HubSpot deal (Claude)",
+  "nodes": [
+    {
+      "id": "d1000000-0000-4000-a000-000000000001",
+      "name": "Fathom: meeting ready",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fathom-meeting-ready",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "d1a7c3e9-2b4f-4d18-9e61-5c0f8a3b7d21"
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000002",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Edit these values for each client.\nconst s = {\n  \"COMPANY\": \"Northgate Digital\",\n  \"OUR_DOMAIN\": \"northgatedigital.example\",\n  \"CURRENCY\": \"GBP\",\n  \"MODEL\": \"claude-opus-5-6\",\n  \"MIN_MINUTES\": 10,\n  \"MAX_TRANSCRIPT_CHARS\": 60000,\n  \"MIN_CONFIDENCE\": 0.7,\n  \"BUDGET_SLACK\": 0.1,\n  \"DEFAULT_CLOSE_DAYS\": 45,\n  \"VALID_DAYS\": 30,\n  \"PROPOSAL_TEMPLATE_ID\": \"add-google-doc-template-id\",\n  \"PROPOSALS_FOLDER_ID\": \"add-drive-folder-id\",\n  \"STAGE_PROPOSAL\": \"presentationscheduled\",\n  \"SLACK_CHANNEL\": \"#sales\",\n  \"PRICE_BOOK\": [\n    {\n      \"sku\": \"WEB-STARTER\",\n      \"name\": \"5-page website\",\n      \"price\": 2400\n    },\n    {\n      \"sku\": \"WEB-PRO\",\n      \"name\": \"10-page website with online booking\",\n      \"price\": 4200\n    },\n    {\n      \"sku\": \"AUTO-LEADS\",\n      \"name\": \"Lead capture and text-back automation\",\n      \"price\": 1500\n    },\n    {\n      \"sku\": \"SEO-LOCAL\",\n      \"name\": \"Local SEO and Google Business profile setup\",\n      \"price\": 900\n    },\n    {\n      \"sku\": \"SEO-MONTHLY\",\n      \"name\": \"Monthly SEO\",\n      \"price\": 650,\n      \"monthly\": true\n    },\n    {\n      \"sku\": \"CARE-PLAN\",\n      \"name\": \"Care plan: hosting, updates and backups\",\n      \"price\": 120,\n      \"monthly\": true\n    }\n  ]\n};\ns.NOW = $now.toISO();\ns.TODAY = $now.setZone(s.TIMEZONE || 'Europe/London').toISODate();\nreturn [{ json: s }];"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000003",
+      "name": "Read meeting",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function ymd(d) {\n  const x = new Date(d);\n  return x.getUTCFullYear() + '-' + String(x.getUTCMonth() + 1).padStart(2, '0') + '-' + String(x.getUTCDate()).padStart(2, '0');\n}\n\nfunction readMeeting(body, s) {\n  const b = body || {};\n  const invitees = b.calendar_invitees || [];\n  const ours = (e) => String(e || '').toLowerCase().endsWith('@' + s.OUR_DOMAIN);\n  const external = invitees.filter((i) => i.email && (i.is_external === true || !ours(i.email)))\n    .map((i) => ({ name: i.name || '', email: String(i.email).toLowerCase() }));\n  const start = Date.parse(b.recording_start_time || b.scheduled_start_time || '');\n  const end = Date.parse(b.recording_end_time || b.scheduled_end_time || '');\n  const minutes = start && end ? Math.round((end - start) / 60000) : 0;\n  const lines = (b.transcript || []).map((t) => '[' + (t.timestamp || '') + '] ' + ((t.speaker && t.speaker.display_name) || 'Speaker') + ': ' + String(t.text || '').trim());\n  const transcript = lines.join('\\n').slice(0, s.MAX_TRANSCRIPT_CHARS);\n  const meeting = {\n    id: String(b.recording_id || ''), title: b.meeting_title || b.title || 'Call', date: ymd(start || Date.now()), minutes,\n    url: b.share_url || b.url || '', rep: b.recorded_by || {}, external, transcript, summary: (b.default_summary && b.default_summary.markdown_formatted) || '',\n  };\n  if (!external.length) return { ok: false, reason: 'No external attendees, so this was an internal meeting', meeting };\n  if (minutes < s.MIN_MINUTES) return { ok: false, reason: 'Call was shorter than ' + s.MIN_MINUTES + ' minutes', meeting };\n  if (lines.length < 5) return { ok: false, reason: 'Transcript is missing or too short', meeting };\n  return { ok: true, meeting };\n}\n\n// ---- this step ----\nconst s = $('Settings').first().json;\n  return [{ json: readMeeting($('Fathom: meeting ready').first().json.body, s) }];"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000004",
+      "name": "External sales call?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sales",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000005",
+      "name": "Skip: internal or short call",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000006",
+      "name": "HubSpot: find contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: \"email\", operator: \"EQ\", value: $json.meeting.external[0].email }] }], properties: [\"email\", \"firstname\", \"lastname\", \"company\"], limit: 1 }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "hubspotAppToken": {
+          "id": null,
+          "name": "HubSpot private app token"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000007",
+      "name": "HubSpot: open deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: \"associations.contact\", operator: \"EQ\", value: String(($json.results[0] || {}).id || \"0\") }, { propertyName: \"hs_is_closed\", operator: \"EQ\", value: \"false\" }] }], properties: [\"dealname\", \"dealstage\", \"amount\", \"pipeline\"], limit: 10 }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "hubspotAppToken": {
+          "id": null,
+          "name": "HubSpot private app token"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000008",
+      "name": "Prepare Claude request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function claudeBody(o) {\n  const content = [];\n  if (o.pdfBase64) content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: o.pdfBase64 } });\n  const messages = (o.history || []).map((m) => ({ role: m.role, content: m.content }));\n  const last = messages[messages.length - 1];\n  if (last && last.role === 'user') { messages.pop(); content.push({ type: 'text', text: last.content }); } // keep roles alternating\n  content.push({ type: 'text', text: o.user });\n  messages.push({ role: 'user', content });\n  return {\n    model: o.model,\n    max_tokens: o.maxTokens || 8000,\n    system: o.system,\n    output_config: { effort: o.effort || 'low', format: { type: 'json_schema', schema: o.schema } },\n    fallbacks: 'default',\n    messages,\n  };\n}\n\nfunction money(n, cur) {\n  const sym = { GBP: '£', USD: '$', EUR: '€' }[cur || 'GBP'] || '';\n  return sym + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 });\n}\n\nfunction proposalSchema() {\n  const str = { type: 'string' };\n  const nstr = { type: ['string', 'null'] };\n  const nnum = { type: ['number', 'null'] };\n  const list = { type: 'array', items: str };\n  return {\n    type: 'object', additionalProperties: false,\n    required: ['is_sales_call', 'client', 'summary', 'pains', 'goals', 'current_tools', 'budget', 'timeline', 'decision_makers', 'objections', 'recommended_items', 'next_steps', 'missing_info', 'confidence'],\n    properties: {\n      is_sales_call: { type: 'boolean' },\n      client: { type: 'object', additionalProperties: false, required: ['company', 'contact_name', 'contact_role'], properties: { company: str, contact_name: str, contact_role: nstr } },\n      summary: str,\n      pains: list, goals: list, current_tools: list,\n      budget: { type: 'object', additionalProperties: false, required: ['amount', 'currency', 'quote'], properties: { amount: nnum, currency: nstr, quote: nstr } },\n      timeline: { type: 'object', additionalProperties: false, required: ['target_date', 'quote'], properties: { target_date: nstr, quote: nstr } },\n      decision_makers: list, objections: list,\n      recommended_items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['sku', 'qty', 'reason'], properties: { sku: str, qty: { type: 'integer' }, reason: str } } },\n      next_steps: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['owner', 'task', 'due_date'], properties: { owner: { type: 'string', enum: ['us', 'client'] }, task: str, due_date: nstr } } },\n      missing_info: list,\n      confidence: { type: 'number' },\n    },\n  };\n}\n\nfunction proposalPrompt(s) {\n  return [\n    'You read sales call transcripts for ' + s.COMPANY + ', a web design and automation agency, and turn them into the facts a proposal needs.',\n    'Price book (recommend only these SKUs, never invent one):',\n    s.PRICE_BOOK.map((p) => '- ' + p.sku + ': ' + p.name + ' (' + money(p.price, s.CURRENCY) + (p.monthly ? ' per month' : '') + ')').join('\\n'),\n    'Rules:',\n    '- Use only what the client actually said. Quote their words for budget and timeline. If they gave no budget, amount is null.',\n    '- Dates are YYYY-MM-DD, worked out from the meeting date. Use null when no date was given or implied.',\n    '- next_steps: one line per promise made on the call, owner \"us\" for our team and \"client\" for theirs.',\n    '- missing_info: anything a proposal still needs that the call did not settle.',\n    '- is_sales_call is false for support, internal or recruitment calls.',\n  ].join('\\n');\n}\n\nfunction proposalUser(m, deals) {\n  return 'Meeting date: ' + m.date + '\\nMeeting: ' + m.title + ' (' + m.minutes + ' minutes)\\nClient attendees: ' + m.external.map((e) => e.name + ' <' + e.email + '>').join(', ') +\n    '\\nOpen deals for this contact: ' + (deals.length ? deals.map((d) => d.properties.dealname + ' (' + d.properties.dealstage + ')').join('; ') : 'none') +\n    '\\n\\nTranscript:\\n' + m.transcript;\n}\n\n// ---- this step ----\nconst s = $('Settings').first().json;\n  const m = $('Read meeting').first().json.meeting;\n  const contact = ($('HubSpot: find contact').first().json.results || [])[0] || null;\n  const deals = contact ? ($input.first().json.results || []) : [];\n  return [{ json: { contact, deals, request: claudeBody({ model: s.MODEL, effort: 'medium', maxTokens: 8000, system: proposalPrompt(s), schema: proposalSchema(), user: proposalUser(m, deals) }) } }];"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000009",
+      "name": "Claude: read the call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Claude API key (x-api-key)"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000010",
+      "name": "Build proposal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function readClaude(res) {\n  if (!res || typeof res !== 'object') return { ok: false, problem: 'No answer from Claude' };\n  if (res.type === 'error' || res.error) {\n    const e = res.error;\n    return { ok: false, problem: 'Claude API error: ' + ((e && (e.message || (typeof e === 'string' && e))) || 'unknown') };\n  }\n  if (res.stop_reason === 'refusal') return { ok: false, problem: 'Claude declined this request' };\n  if (res.stop_reason === 'schema_enforcement_failed') return { ok: false, problem: 'Answer did not match the expected format' };\n  if (res.stop_reason === 'max_tokens') return { ok: false, problem: 'Answer was cut off' };\n  const block = (res.content || []).find((b) => b.type === 'text');\n  if (!block) return { ok: false, problem: 'Answer had no text' };\n  try { return { ok: true, data: JSON.parse(block.text) }; } catch (e) { return { ok: false, problem: 'Answer was not valid JSON' }; }\n}\n\nfunction ymd(d) {\n  const x = new Date(d);\n  return x.getUTCFullYear() + '-' + String(x.getUTCMonth() + 1).padStart(2, '0') + '-' + String(x.getUTCDate()).padStart(2, '0');\n}\n\nfunction addDays(dateText, days) {\n  const d = new Date(dateText + 'T12:00:00Z');\n  d.setUTCDate(d.getUTCDate() + days);\n  return ymd(d);\n}\n\nfunction money(n, cur) {\n  const sym = { GBP: '£', USD: '$', EUR: '€' }[cur || 'GBP'] || '';\n  return sym + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 });\n}\n\nfunction buildProposal(read, m, deal, contact, s) {\n  if (!read.ok) return { ok: false, problem: read.problem };\n  const d = read.data;\n  if (!d.is_sales_call) return { ok: false, problem: 'Claude did not read this as a sales call' };\n  const flags = [];\n  const items = [];\n  for (const r of d.recommended_items) {\n    const p = s.PRICE_BOOK.find((x) => x.sku === r.sku);\n    if (!p) { flags.push('Dropped unknown item ' + r.sku); continue; }\n    const qty = Math.max(1, Math.round(r.qty || 1));\n    items.push({ sku: p.sku, name: p.name, qty, price: p.price, monthly: !!p.monthly, total: p.price * qty, reason: r.reason });\n  }\n  if (!items.length) return { ok: false, problem: 'No items from the price book fit this call' };\n  const oneOff = items.filter((i) => !i.monthly).reduce((a, i) => a + i.total, 0);\n  const monthly = items.filter((i) => i.monthly).reduce((a, i) => a + i.total, 0);\n  const budget = d.budget.amount;\n  if (budget == null) flags.push('Budget not stated on the call');\n  else if (oneOff > budget * (1 + s.BUDGET_SLACK)) flags.push('One-off total ' + money(oneOff, s.CURRENCY) + ' is above the stated budget of ' + money(budget, s.CURRENCY) + ': offer a phased start');\n  const valid = (x) => typeof x === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(x) && x >= m.date;\n  const close = valid(d.timeline.target_date) ? d.timeline.target_date : addDays(m.date, s.DEFAULT_CLOSE_DAYS);\n  if (!valid(d.timeline.target_date)) flags.push('No usable go-live date, close date set ' + s.DEFAULT_CLOSE_DAYS + ' days out');\n  if (d.confidence < s.MIN_CONFIDENCE) flags.push('Low confidence (' + d.confidence + '): check the notes before sending');\n  for (const x of d.missing_info) flags.push('Still to confirm: ' + x);\n  const bullets = (a) => a.map((x) => '• ' + x).join('\\n');\n  const scope = items.map((i) => '• ' + i.name + (i.qty > 1 ? ' x' + i.qty : '') + ' — ' + money(i.total, s.CURRENCY) + (i.monthly ? ' per month' : '') + '\\n   ' + i.reason).join('\\n');\n  const steps = d.next_steps.map((n) => '• ' + (n.owner === 'us' ? s.COMPANY : d.client.company) + ': ' + n.task + (n.due_date ? ' (by ' + n.due_date + ')' : ''));\n  const replacements = {\n    '{{CLIENT_COMPANY}}': d.client.company,\n    '{{CONTACT_NAME}}': d.client.contact_name,\n    '{{PROPOSAL_DATE}}': m.date,\n    '{{VALID_UNTIL}}': addDays(m.date, s.VALID_DAYS),\n    '{{SUMMARY}}': d.summary,\n    '{{CHALLENGES}}': bullets(d.pains),\n    '{{GOALS}}': bullets(d.goals),\n    '{{SCOPE}}': scope,\n    '{{ONE_OFF_TOTAL}}': money(oneOff, s.CURRENCY),\n    '{{MONTHLY_TOTAL}}': monthly ? money(monthly, s.CURRENCY) + ' per month' : 'None',\n    '{{TIMELINE}}': d.timeline.quote ? '\"' + d.timeline.quote + '\"' + (valid(d.timeline.target_date) ? ' (target ' + d.timeline.target_date + ')' : '') : 'To agree',\n    '{{NEXT_STEPS}}': steps.join('\\n'),\n  };\n  const dealProps = {\n    amount: String(oneOff), dealstage: s.STAGE_PROPOSAL, closedate: close + 'T12:00:00.000Z',\n    description: d.summary.slice(0, 1000), hs_next_step: (d.next_steps.find((n) => n.owner === 'us') || {}).task || '',\n  };\n  const deal_request = deal\n    ? { found: true, id: deal.id, properties: dealProps }\n    : { found: false, properties: { ...dealProps, dealname: d.client.company + ' - Website & automation', pipeline: 'default' },\n      associations: contact ? [{ to: { id: contact.id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }] }] : [] };\n  const tasks = d.next_steps.filter((n) => n.owner === 'us').map((n) => ({\n    hs_task_subject: n.task.slice(0, 200), hs_task_body: 'From the call \"' + m.title + '\" on ' + m.date + '. ' + m.url,\n    hs_timestamp: (valid(n.due_date) ? n.due_date : addDays(m.date, 2)) + 'T09:00:00.000Z', hs_task_status: 'NOT_STARTED', hs_task_priority: 'HIGH', hs_task_type: 'TODO',\n  }));\n  return {\n    ok: true, client: d.client, items, one_off: oneOff, monthly, close_date: close, flags, replacements,\n    doc_name: 'Proposal - ' + d.client.company + ' - ' + m.date, deal_request, tasks, next_steps: steps, summary: d.summary,\n  };\n}\n\nfunction docsRequests(replacements) {\n  return { requests: Object.entries(replacements).map(([find, text]) => ({ replaceAllText: { containsText: { text: find, matchCase: true }, replaceText: text } })) };\n}\n\n// ---- this step ----\nconst s = $('Settings').first().json;\n  const m = $('Read meeting').first().json.meeting;\n  const r = $('Prepare Claude request').first().json;\n  const p = buildProposal(readClaude($input.first().json), m, r.deals[0] || null, r.contact, s);\n  if (p.ok) p.docs_body = docsRequests(p.replacements);\n  return [{ json: p }];"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000011",
+      "name": "Proposal ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        440
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ready",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000012",
+      "name": "Slack: flag for the rep",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        640
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $('Settings').first().json.SLACK_CHANNEL, text: ':warning: No proposal drafted for \"' + $('Read meeting').first().json.meeting.title + '\": ' + $json.problem + '. Please write this one by hand.', unfurl_links: false }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Slack bot token (Bearer)"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000013",
+      "name": "Drive: copy template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Settings').first().json.PROPOSAL_TEMPLATE_ID }}/copy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.doc_name, parents: [$('Settings').first().json.PROPOSALS_FOLDER_ID] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": null,
+          "name": "Google Drive (client account)"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000014",
+      "name": "Docs: fill in proposal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $json.id }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Build proposal').first().json.docs_body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": null,
+          "name": "Google Docs (proposals account)"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000015",
+      "name": "Deal exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        440
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "deal",
+              "leftValue": "={{ $('Build proposal').first().json.deal_request.found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000016",
+      "name": "HubSpot: update deal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        340
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $('Build proposal').first().json.deal_request.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: $('Build proposal').first().json.deal_request.properties }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "hubspotAppToken": {
+          "id": null,
+          "name": "HubSpot private app token"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000017",
+      "name": "HubSpot: create deal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: $('Build proposal').first().json.deal_request.properties, associations: $('Build proposal').first().json.deal_request.associations }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "hubspotAppToken": {
+          "id": null,
+          "name": "HubSpot private app token"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000018",
+      "name": "Task list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        440
+      ],
+      "parameters": {
+        "jsCode": "const p = $('Build proposal').first().json;\n  const dealId = String($input.first().json.id || '');\n  return p.tasks.map((t) => ({ json: { deal_id: dealId, body: { properties: t,\n    associations: dealId ? [{ to: { id: dealId }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 216 }] }] : [] } } }));"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000019",
+      "name": "HubSpot: create tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tasks",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": null,
+          "name": "HubSpot private app token"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000020",
+      "name": "Slack message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        440
+      ],
+      "parameters": {
+        "jsCode": "function money(n, cur) {\n  const sym = { GBP: '£', USD: '$', EUR: '€' }[cur || 'GBP'] || '';\n  return sym + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 });\n}\n\nfunction proposalSlack(p, m, docId, dealId, s) {\n  const lines = [\n    '*Proposal draft ready: ' + p.client.company + '*',\n    'Call: ' + m.title + ' (' + m.minutes + ' min, ' + m.date + ') ' + m.url,\n    'Draft: https://docs.google.com/document/d/' + docId + '/edit',\n    'HubSpot deal ' + dealId + ': ' + money(p.one_off, s.CURRENCY) + ' one-off' + (p.monthly ? ' + ' + money(p.monthly, s.CURRENCY) + '/month' : '') + ', close date ' + p.close_date,\n    '',\n    '*Scope*',\n    ...p.items.map((i) => '• ' + i.name + ' — ' + money(i.total, s.CURRENCY) + (i.monthly ? '/month' : '')),\n    '',\n    '*Next steps*',\n    ...p.next_steps,\n  ];\n  if (p.flags.length) lines.push('', '*Check before sending*', ...p.flags.map((f) => '• ' + f));\n  return lines.join('\\n');\n}\n\n// ---- this step ----\nconst s = $('Settings').first().json;\n  const p = $('Build proposal').first().json;\n  const m = $('Read meeting').first().json.meeting;\n  return [{ json: { text: proposalSlack(p, m, $('Drive: copy template').first().json.id, $('Task list').first().json.deal_id, s) } }];"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000021",
+      "name": "Slack: post to sales",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $('Settings').first().json.SLACK_CHANNEL, text: $json.text, unfurl_links: false }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Slack bot token (Bearer)"
+        }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-a000-000000000022",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -330
+      ],
+      "parameters": {
+        "width": 1020,
+        "height": 280,
+        "content": "## Sales call to proposal (Fathom + HubSpot + Google Docs + Claude)\nFathom posts every finished call to **/webhook/fathom-meeting-ready**. Internal meetings and very short calls are skipped.\n- the contact and their open deal are found in HubSpot\n- Claude reads the transcript and pulls out pains, goals, budget (with the client's own words), go-live date, decision makers, objections and promised next steps\n- recommended items must come from the **price book in Settings**; unknown items are dropped and totals are worked out in code, never by the model\n- a copy of the proposal template is filled in (Google Docs), the deal gets the amount, stage and close date, and our next steps become HubSpot tasks\n- the rep gets a Slack summary with the draft link and anything to check (over budget, missing info, low confidence)\n\n**Setup:** Fathom webhook, HubSpot private app, Google Drive + Docs OAuth2, Slack bot, Claude key. Template placeholders: {{CLIENT_COMPANY}}, {{SCOPE}}, {{ONE_OFF_TOTAL}} and the rest in **Build proposal**."
+      }
+    }
+  ],
+  "connections": {
+    "Fathom: meeting ready": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read meeting": {
+      "main": [
+        [
+          {
+            "node": "External sales call?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "External sales call?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: find contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip: internal or short call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: find contact": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: open deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: open deals": {
+      "main": [
+        [
+          {
+            "node": "Prepare Claude request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Claude request": {
+      "main": [
+        [
+          {
+            "node": "Claude: read the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: read the call": {
+      "main": [
+        [
+          {
+            "node": "Build proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build proposal": {
+      "main": [
+        [
+          {
+            "node": "Proposal ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proposal ready?": {
+      "main": [
+        [
+          {
+            "node": "Drive: copy template",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: flag for the rep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive: copy template": {
+      "main": [
+        [
+          {
+            "node": "Docs: fill in proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Docs: fill in proposal": {
+      "main": [
+        [
+          {
+            "node": "Deal exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deal exists?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: update deal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot: create deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: update deal": {
+      "main": [
+        [
+          {
+            "node": "Task list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: create deal": {
+      "main": [
+        [
+          {
+            "node": "Task list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task list": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: create tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: create tasks": {
+      "main": [
+        [
+          {
+            "node": "Slack message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack message": {
+      "main": [
+        [
+          {
+            "node": "Slack: post to sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/London"
+  },
+  "pinData": {
+    "Fathom: meeting ready": [
+      {
+        "json": {
+          "headers": {
+            "host": "n8n.northgatedigital.example",
+            "content-type": "application/json",
+            "user-agent": "Fathom-Webhooks/1.0"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "recording_id": 81460233,
+            "title": "Greenfield Landscapes x Northgate Digital",
+            "meeting_title": "Website and enquiries chat - Greenfield Landscapes",
+            "url": "https://fathom.video/calls/81460233",
+            "share_url": "https://fathom.video/share/gL7wq2PzK9xVb4",
+            "created_at": "2026-12-28T10:36:12Z",
+            "scheduled_start_time": "2026-12-28T10:00:00Z",
+            "scheduled_end_time": "2026-12-28T10:30:00Z",
+            "recording_start_time": "2026-12-28T10:01:40Z",
+            "recording_end_time": "2026-12-28T10:33:05Z",
+            "transcript_language": "en",
+            "calendar_invitees": [
+              {
+                "name": "Sophie Turner",
+                "email": "sophie@northgatedigital.example",
+                "email_domain": "northgatedigital.example",
+                "is_external": false
+              },
+              {
+                "name": "Daniel Okafor",
+                "email": "daniel@greenfieldlandscapes.example",
+                "email_domain": "greenfieldlandscapes.example",
+                "is_external": true
+              }
+            ],
+            "recorded_by": {
+              "name": "Sophie Turner",
+              "email": "sophie@northgatedigital.example",
+              "team": "Sales"
+            },
+            "transcript": [
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "Morning Daniel, thanks for making time between jobs. How is the yard?",
+                "timestamp": "00:00:04"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Quiet week, which is why I finally booked this. We have been meaning to sort the website for about two years.",
+                "timestamp": "00:00:11"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "Tell me what is not working with the current site.",
+                "timestamp": "00:01:02"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "It was built in 2019 and it is awful on phones. Most people find us on their phone from Google Maps, tap through and then just leave. And the contact form goes to an inbox nobody checks while we are out on site.",
+                "timestamp": "00:01:09"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Last spring we lost a few big patio jobs because people rang, got no answer, and went with someone else. By the time I called back in the evening they had booked another firm.",
+                "timestamp": "00:02:15"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "How do enquiries come in today?",
+                "timestamp": "00:03:20"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Phone, the website form and Facebook messages. Rachel writes them in a notebook and we try to quote within a week. There is no follow-up at all if they go quiet.",
+                "timestamp": "00:03:26"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "We would love to show proper before and after photos of our patios and garden designs. That is what sells us.",
+                "timestamp": "00:05:40"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "Are you tracking anything in a CRM or a spreadsheet?",
+                "timestamp": "00:07:12"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Just a Google Sheet for jobs we have won. And our Google Business profile has not been touched in a year, there are reviews we never replied to.",
+                "timestamp": "00:07:18"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "For a business like yours I would suggest our ten-page build with online booking for site visits, plus the lead capture automation so every enquiry gets a text back within minutes and lands in one list, and a local SEO setup to tidy up the Google Business profile.",
+                "timestamp": "00:12:30"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "The text back is exactly what we need. What sort of money are we talking?",
+                "timestamp": "00:13:45"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "I will put exact numbers in the proposal. What budget did you have in mind for the build?",
+                "timestamp": "00:14:02"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "We set aside around seven thousand for the website side of things this year. Ideally a bit under.",
+                "timestamp": "00:14:10"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "And when do you need it live?",
+                "timestamp": "00:16:30"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Before the spring rush. If it is live by the end of February we are happy, March is when the phone goes mad.",
+                "timestamp": "00:16:36"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "One worry. We tried an agency before and then paid every month for things we never used.",
+                "timestamp": "00:18:50"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "Understood. The only monthly item I would suggest is the care plan for hosting, updates and backups, and you can cancel it any time.",
+                "timestamp": "00:19:05"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Rachel, my business partner, signs off anything over a couple of thousand, so she will want to see the proposal too.",
+                "timestamp": "00:24:10"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "Great. I will send the proposal by Wednesday and include two landscaping sites we have built so you can see the booking flow.",
+                "timestamp": "00:30:15"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Perfect. I will send over our logo files and the best project photos this week.",
+                "timestamp": "00:30:40"
+              },
+              {
+                "speaker": {
+                  "display_name": "Sophie Turner",
+                  "matched_calendar_invitee_email": "sophie@northgatedigital.example"
+                },
+                "text": "And could you check with Rachel which day suits for a short follow-up call next week?",
+                "timestamp": "00:31:05"
+              },
+              {
+                "speaker": {
+                  "display_name": "Daniel Okafor",
+                  "matched_calendar_invitee_email": "daniel@greenfieldlandscapes.example"
+                },
+                "text": "Will do. Thanks Sophie.",
+                "timestamp": "00:31:20"
+              }
+            ],
+            "default_summary": {
+              "template_name": "general",
+              "markdown_formatted": "## Meeting purpose\nNew website and enquiry handling for Greenfield Landscapes."
+            }
+          },
+          "webhookUrl": "https://n8n.northgatedigital.example/webhook/fathom-meeting-ready",
+          "executionMode": "production"
+        }
+      }
+    ],
+    "HubSpot: find contact": [
+      {
+        "json": {
+          "total": 1,
+          "results": [
+            {
+              "id": "51234567801",
+              "properties": {
+                "email": "daniel@greenfieldlandscapes.example",
+                "firstname": "Daniel",
+                "lastname": "Okafor",
+                "company": "Greenfield Landscapes",
+                "hs_object_id": "51234567801"
+              },
+              "createdAt": "2026-12-19T15:22:08.114Z",
+              "updatedAt": "2026-12-28T10:36:40.020Z",
+              "archived": false
+            }
+          ]
+        }
+      }
+    ],
+    "HubSpot: open deals": [
+      {
+        "json": {
+          "total": 1,
+          "results": [
+            {
+              "id": "29011223344",
+              "properties": {
+                "dealname": "Greenfield Landscapes - Website",
+                "dealstage": "appointmentscheduled",
+                "amount": null,
+                "pipeline": "default",
+                "hs_object_id": "29011223344"
+              },
+              "createdAt": "2026-12-19T15:25:51.410Z",
+              "updatedAt": "2026-12-22T09:12:03.877Z",
+              "archived": false
+            }
+          ]
+        }
+      }
+    ],
+    "Claude: read the call": [
+      {
+        "json": {
+          "id": "msg_011ahyfqmh1bi",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-opus-5-6",
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"is_sales_call\":true,\"client\":{\"company\":\"Greenfield Landscapes\",\"contact_name\":\"Daniel Okafor\",\"contact_role\":\"Business owner\"},\"summary\":\"Greenfield Landscapes wants to replace its 2019 website, which works badly on phones, and stop losing enquiries while the team is on site. They want before-and-after project photos, online booking for site visits, a fast text reply to every enquiry and a tidier Google Business profile. They have set aside around £7,000 for the website work and want it live by the end of February, before the spring rush.\",\"pains\":[\"The 2019 website works badly on phones, so visitors from Google Maps leave\",\"The website form goes to an inbox nobody checks while the team is on site\",\"Several patio jobs were lost last spring because calls went unanswered and callbacks came too late\",\"Enquiries from phone, website and Facebook are written in a notebook, with no follow-up when people go quiet\",\"The Google Business profile has not been updated for a year and reviews have no replies\"],\"goals\":[\"A mobile-friendly site with before-and-after photos of patios and garden designs\",\"A reply to every enquiry within minutes, even when the team is on site\",\"All enquiries in one list, with follow-ups\",\"Online booking for site visits\",\"Live before the spring rush in March\"],\"current_tools\":[\"Google Sheets for won jobs\",\"Paper notebook for enquiries\",\"Facebook Messenger\",\"Google Business Profile\"],\"budget\":{\"amount\":7000,\"currency\":\"GBP\",\"quote\":\"around seven thousand for the website side of things this year. Ideally a bit under.\"},\"timeline\":{\"target_date\":\"2027-02-28\",\"quote\":\"If it is live by the end of February we are happy\"},\"decision_makers\":[\"Daniel Okafor\",\"Rachel (business partner, signs off anything over a couple of thousand)\"],\"objections\":[\"Worried about paying every month for things they never use, after a past agency\"],\"recommended_items\":[{\"sku\":\"WEB-PRO\",\"qty\":1,\"reason\":\"Ten-page site with online booking for site visits and room for before-and-after galleries\"},{\"sku\":\"AUTO-LEADS\",\"qty\":1,\"reason\":\"Texts every new enquiry back within minutes and keeps phone, form and Facebook leads in one list\"},{\"sku\":\"SEO-LOCAL\",\"qty\":1,\"reason\":\"Tidies the Google Business profile and review replies so Maps visitors trust the business\"},{\"sku\":\"CARE-PLAN\",\"qty\":1,\"reason\":\"Hosting, updates and backups, cancel any time, which answers their worry about unused monthly fees\"}],\"next_steps\":[{\"owner\":\"us\",\"task\":\"Send the proposal to Daniel and Rachel\",\"due_date\":\"2026-12-30\"},{\"owner\":\"us\",\"task\":\"Share two landscaping sites we have built to show the booking flow\",\"due_date\":\"2026-12-30\"},{\"owner\":\"client\",\"task\":\"Send logo files and the best project photos\",\"due_date\":\"2027-01-01\"},{\"owner\":\"client\",\"task\":\"Check with Rachel which day suits a follow-up call next week\",\"due_date\":null}],\"missing_info\":[\"How many service pages and gallery projects they want\",\"Whether Facebook messages should feed into the lead list\"],\"confidence\":0.9}"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      }
+    ],
+    "Drive: copy template": [
+      {
+        "json": {
+          "kind": "drive#file",
+          "id": "1pXq7Lr2GrnfLdsPrp9Hk3sTnB0Vw5Yd8Zc",
+          "name": "Proposal - Greenfield Landscapes - 2026-12-28",
+          "mimeType": "application/vnd.google-apps.document"
+        }
+      }
+    ],
+    "Docs: fill in proposal": [
+      {
+        "json": {
+          "documentId": "1pXq7Lr2GrnfLdsPrp9Hk3sTnB0Vw5Yd8Zc",
+          "replies": [
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            },
+            {
+              "replaceAllText": {
+                "occurrencesChanged": 1
+              }
+            }
+          ],
+          "writeControl": {
+            "requiredRevisionId": "ALBJ4LsYq2T0r5xVb7mKpQwE3nF8dHc1"
+          }
+        }
+      }
+    ],
+    "HubSpot: update deal": [
+      {
+        "json": {
+          "id": "29011223344",
+          "properties": {
+            "amount": "6600",
+            "dealstage": "presentationscheduled",
+            "closedate": "2027-02-28T12:00:00.000Z",
+            "description": "Greenfield Landscapes wants to replace its 2019 website, which works badly on phones, and stop losing enquiries while the team is on site. They want before-and-after project photos, online booking for site visits, a fast text reply to every enquiry and a tidier Google Business profile. They have set aside around £7,000 for the website work and want it live by the end of February, before the spring rush.",
+            "hs_next_step": "Send the proposal to Daniel and Rachel",
+            "dealname": "Greenfield Landscapes - Website",
+            "hs_lastmodifieddate": "2026-12-28T10:36:58.904Z",
+            "hs_object_id": "29011223344"
+          },
+          "createdAt": "2026-12-19T15:25:51.410Z",
+          "updatedAt": "2026-12-28T10:36:58.904Z",
+          "archived": false
+        }
+      }
+    ],
+    "HubSpot: create deal": [
+      {
+        "json": {
+          "id": "29011229876",
+          "properties": {
+            "amount": "6600",
+            "dealstage": "presentationscheduled",
+            "closedate": "2027-02-28T12:00:00.000Z",
+            "description": "Greenfield Landscapes wants to replace its 2019 website, which works badly on phones, and stop losing enquiries while the team is on site. They want before-and-after project photos, online booking for site visits, a fast text reply to every enquiry and a tidier Google Business profile. They have set aside around £7,000 for the website work and want it live by the end of February, before the spring rush.",
+            "hs_next_step": "Send the proposal to Daniel and Rachel",
+            "dealname": "Greenfield Landscapes - Website",
+            "hs_lastmodifieddate": "2026-12-28T10:36:58.904Z",
+            "hs_object_id": "29011223344"
+          },
+          "createdAt": "2026-12-19T15:25:51.410Z",
+          "updatedAt": "2026-12-28T10:36:58.904Z",
+          "archived": false
+        }
+      }
+    ],
+    "HubSpot: create tasks": [
+      {
+        "json": {
+          "id": "91022334455",
+          "properties": {
+            "hs_task_subject": "Send the proposal to Daniel and Rachel",
+            "hs_task_body": "From the call \"Website and enquiries chat - Greenfield Landscapes\" on 2026-12-28. https://fathom.video/share/gL7wq2PzK9xVb4",
+            "hs_timestamp": "2026-12-30T09:00:00.000Z",
+            "hs_task_status": "NOT_STARTED",
+            "hs_task_priority": "HIGH",
+            "hs_task_type": "TODO",
+            "hs_object_id": "91022334455"
+          },
+          "createdAt": "2026-12-28T10:37:02.318Z",
+          "updatedAt": "2026-12-28T10:37:02.318Z",
+          "archived": false
+        }
+      },
+      {
+        "json": {
+          "id": "91022334456",
+          "properties": {
+            "hs_task_subject": "Share two landscaping sites we have built to show the booking flow",
+            "hs_task_body": "From the call \"Website and enquiries chat - Greenfield Landscapes\" on 2026-12-28. https://fathom.video/share/gL7wq2PzK9xVb4",
+            "hs_timestamp": "2026-12-30T09:00:00.000Z",
+            "hs_task_status": "NOT_STARTED",
+            "hs_task_priority": "HIGH",
+            "hs_task_type": "TODO",
+            "hs_object_id": "91022334456"
+          },
+          "createdAt": "2026-12-28T10:37:03.318Z",
+          "updatedAt": "2026-12-28T10:37:03.318Z",
+          "archived": false
+        }
+      }
+    ],
+    "Slack: post to sales": [
+      {
+        "json": {
+          "ok": true,
+          "channel": "C07NGSALES1",
+          "ts": "1798454225.004225",
+          "message": {
+            "type": "message",
+            "subtype": "bot_message",
+            "text": "*Proposal draft ready: Greenfield Landscapes*\nCall: Website and enquiries chat - Greenfield Landscapes (31 min, 2026-12-28) https://fathom.video/share/gL7wq2PzK9xVb4\nDraft: https://docs.google.com/document/d/1pXq7Lr2GrnfLdsPrp9Hk3sTnB0Vw5Yd8Zc/edit\nHubSpot deal 29011223344: £6,600 one-off + £120/month, close date 2027-02-28\n\n*Scope*\n• 10-page website with online booking — £4,200\n• Lead capture and text-back automation — £1,500\n• Local SEO and Google Business profile setup — £900\n• Care plan: hosting, updates and backups — £120/month\n\n*Next steps*\n• Northgate Digital: Send the proposal to Daniel and Rachel (by 2026-12-30)\n• Northgate Digital: Share two landscaping sites we have built to show the booking flow (by 2026-12-30)\n• Greenfield Landscapes: Send logo files and the best project photos (by 2027-01-01)\n• Greenfield Landscapes: Check with Rachel which day suits a follow-up call next week\n\n*Check before sending*\n• Still to confirm: How many service pages and gallery projects they want\n• Still to confirm: Whether Facebook messages should feed into the lead list",
+            "user": "U07BOT0001",
+            "bot_id": "B07BOT0001",
+            "ts": "1798454225.004225"
+          }
+        }
+      }
+    ],
+    "Slack: flag for the rep": [
+      {
+        "json": {
+          "ok": true,
+          "channel": "C07NGSALES1",
+          "ts": "1798454225.004225",
+          "message": {
+            "type": "message",
+            "subtype": "bot_message",
+            "text": "flag",
+            "user": "U07BOT0001",
+            "bot_id": "B07BOT0001",
+            "ts": "1798454225.004225"
+          }
+        }
+      }
+    ]
+  }
+}

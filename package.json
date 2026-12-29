@@ -1,0 +1,12 @@
+{
+  "name": "n8n-sales-call-to-proposal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turns a call transcript into a priced Google Docs proposal, a HubSpot deal and follow-up tasks.",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
